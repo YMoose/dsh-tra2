@@ -8,20 +8,21 @@ Tra² 复用 DSH 的会话日志，在任务执行时按需补充日志中难以
 
 ## 本地开发
 
-插件使用原生 ES 模块，无需构建。使用 Node.js 24 在项目根目录安装测试依赖并运行测试。
+插件使用 TypeScript（ESM）编写，通过 `tsc` 编译到 `dist/`。使用 Node.js 24 在项目根目录安装开发依赖并运行检查与测试。
 
 ```sh
 npm ci
+npm run typecheck
 npm test
 ```
 
-安装 DSH 后，可用以下命令检查本地插件的入口路径。该命令只输出组合后的配置。
+安装 DSH 后，可用以下命令检查本地插件的入口路径（需先执行 `npm run build`）。该命令只输出组合后的配置。
 
 ```sh
 dsh headless --patch ./cordis.patch.yml --dump-config
 ```
 
-[插件入口](src/index.js) 中的 `collectors` 列表登记内置采集模块。每个模块是一个具备唯一 `name` 和 `apply(ctx)` 的 Cordis 子插件。通过 [插件配置](cordis.patch.yml) 中的 `config.modules` 选择要启用的模块，默认列表为空。插件卸载时，Cordis 会清理子插件注册的钩子和资源。
+[插件入口](src/index.ts) 中的 `collectors` 列表登记内置采集模块。每个模块是一个具备唯一 `name` 和 `apply(ctx)` 的 Cordis 子插件。通过 [插件配置](cordis.patch.yml) 中的 `config.modules` 选择要启用的模块，默认列表为空。插件卸载时，Cordis 会清理子插件注册的钩子和资源。
 
 ## 名字的由来
 

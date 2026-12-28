@@ -1,9 +1,17 @@
+import type { Context, Plugin } from '@deepseek-ai/cordis'
+
+export type CollectorPlugin = Plugin & { readonly name: string }
+
 /**
  * Each collector runs in its own Cordis fiber. Disposing the parent releases
  * the child fibers and their hooks through Cordis's normal lifecycle.
  */
-export function mountCollectors(ctx, collectors, enabled) {
-  if (!Array.isArray(enabled) || !enabled.every(id => typeof id === 'string')) {
+export function mountCollectors(
+  ctx: Pick<Context, 'plugin'>,
+  collectors: readonly CollectorPlugin[],
+  enabled: unknown,
+): void {
+  if (!Array.isArray(enabled) || !enabled.every((id): id is string => typeof id === 'string')) {
     throw new TypeError('dsh-tra2: modules must be an array of names')
   }
 

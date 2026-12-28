@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as tra2 from 'dsh-tra2'
-import { createTestHost } from './helpers/host.js'
+import { createTestHost } from './helpers/host.ts'
 
-// SUT: src/index.js (bundle entry)
+// SUT: src/index.ts (bundle entry, compiled to dist/index.js)
 
 test('loads and disposes without configuration or external host services', async t => {
   const host = createTestHost()

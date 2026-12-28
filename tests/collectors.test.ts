@@ -1,15 +1,26 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mountCollectors } from '../src/collectors.js'
-import { createTestHost } from './helpers/host.js'
+import type { Context, Fiber } from '@deepseek-ai/cordis'
+import { mountCollectors, type CollectorPlugin } from '../dist/collectors.js'
+import { createTestHost, type TestHost } from './helpers/host.ts'
 
-// SUT: src/collectors.js (mountCollectors)
+// SUT: src/collectors.ts (mountCollectors, compiled to dist/collectors.js)
 
-function mountCollectorHost(host, collectors, modules) {
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    'test/sample'(value: unknown): void
+  }
+}
+
+function mountCollectorHost(
+  host: TestHost,
+  collectors: readonly CollectorPlugin[],
+  modules: unknown,
+): Promise<Fiber> {
   return host.mount(
     {
       name: 'tra2-collectors-host',
-      apply(ctx, config = {}) {
+      apply(ctx: Context, config: { modules?: unknown } = {}) {
         mountCollectors(ctx, collectors, config.modules ?? [])
       },
     },
@@ -18,16 +29,25 @@ function mountCollectorHost(host, collectors, modules) {
 }
 
 test('invalid selections fail atomically before any collector starts', () => {
-  const started = []
-  const ctx = { plugin: plugin => started.push(plugin.name) }
-  const collectors = [{ name: 'first' }, { name: 'second' }]
+  const started: string[] = []
+  const fakeCtx = {
+    plugin(plugin: CollectorPlugin) {
+      started.push(plugin.name)
+      return undefined as never
+    },
+  } as unknown as Pick<Context, 'plugin'>
 
-  assert.throws(() => mountCollectors(ctx, collectors, 'first'), TypeError)
-  assert.throws(() => mountCollectors(ctx, collectors, null), TypeError)
-  assert.throws(() => mountCollectors(ctx, collectors, ['first', 42]), TypeError)
-  assert.throws(() => mountCollectors(ctx, collectors, ['first', null]), TypeError)
-  assert.throws(() => mountCollectors(ctx, collectors, ['first', 'missing']), /missing/)
-  assert.throws(() => mountCollectors(ctx, [collectors[0], collectors[0]], ['first']), /duplicate/)
+  const collectors: CollectorPlugin[] = [
+    { name: 'first', apply() {} },
+    { name: 'second', apply() {} },
+  ]
+
+  assert.throws(() => mountCollectors(fakeCtx, collectors, 'first'), TypeError)
+  assert.throws(() => mountCollectors(fakeCtx, collectors, null), TypeError)
+  assert.throws(() => mountCollectors(fakeCtx, collectors, ['first', 42]), TypeError)
+  assert.throws(() => mountCollectors(fakeCtx, collectors, ['first', null]), TypeError)
+  assert.throws(() => mountCollectors(fakeCtx, collectors, ['first', 'missing']), /missing/)
+  assert.throws(() => mountCollectors(fakeCtx, [collectors[0]!, collectors[0]!], ['first']), /duplicate/)
 
   assert.deepEqual(started, [])
 })
@@ -36,11 +56,11 @@ test('only selected collectors run, deduplicated, across restart until disposal'
   const host = createTestHost()
   t.after(() => host.dispose())
 
-  const seen = []
-  function collector(name) {
+  const seen: [string, unknown][] = []
+  function collector(name: string): CollectorPlugin {
     return {
       name,
-      apply(ctx) {
+      apply(ctx: Context) {
         ctx.on('test/sample', value => {
           seen.push([name, value])
         })
@@ -64,15 +84,15 @@ test('only selected collectors run, deduplicated, across restart until disposal'
 })
 
 test('each selected collector observes identical events regardless of siblings or enable order', async t => {
-  async function runWith(modules) {
+  async function runWith(modules: string[]) {
     const host = createTestHost()
     t.after(() => host.dispose())
 
-    const byCollector = { alpha: [], beta: [] }
-    function collector(name) {
+    const byCollector: Record<'alpha' | 'beta', unknown[]> = { alpha: [], beta: [] }
+    function collector(name: 'alpha' | 'beta'): CollectorPlugin {
       return {
         name,
-        apply(ctx) {
+        apply(ctx: Context) {
           ctx.on('test/sample', value => {
             byCollector[name].push(value)
           })
@@ -102,15 +122,15 @@ test('updating enabled modules detaches disabled collectors and releases their s
   const host = createTestHost()
   t.after(() => host.dispose())
 
-  const seen = []
-  const cleanedBuffers = { first: [], second: [] }
-  let activeCount = { first: 0, second: 0 }
+  const seen: [string, unknown, unknown[]][] = []
+  const cleanedBuffers: Record<'first' | 'second', unknown[][]> = { first: [], second: [] }
+  const activeCount: Record<'first' | 'second', number> = { first: 0, second: 0 }
 
-  function statefulCollector(name) {
+  function statefulCollector(name: 'first' | 'second'): CollectorPlugin {
     return {
       name,
-      apply(ctx) {
-        const buffer = []
+      apply(ctx: Context) {
+        const buffer: unknown[] = []
         activeCount[name] += 1
         ctx.on('test/sample', value => {
           buffer.push(value)
@@ -164,6 +184,7 @@ test('updating enabled modules detaches disabled collectors and releases their s
   )
   // Re-enabled collector must start fresh without stale pre-disable state.
   const firstOnC = seen.find(([name]) => name === 'first')
+  assert.ok(firstOnC)
   assert.deepEqual(firstOnC[2], ['c'])
 
   seen.length = 0

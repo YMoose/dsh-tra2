@@ -1,5 +1,5 @@
 - insert:
     - id: tra2
-      name: ./src/index.js
+      name: ./dist/index.js
       config:
         modules: []
