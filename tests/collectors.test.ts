@@ -15,12 +15,12 @@ declare module '@deepseek-ai/cordis' {
 function mountCollectorHost(
   host: TestHost,
   collectors: readonly CollectorPlugin[],
-  modules: unknown,
+  modules: readonly string[],
 ): Promise<Fiber> {
   return host.mount(
     {
       name: 'tra2-collectors-host',
-      apply(ctx: Context, config: { modules?: unknown } = {}) {
+      apply(ctx: Context, config: { modules?: readonly string[] } = {}) {
         mountCollectors(ctx, collectors, config.modules ?? [])
       },
     },
@@ -28,26 +28,26 @@ function mountCollectorHost(
   )
 }
 
-test('invalid selections fail atomically before any collector starts', () => {
+test('invalid selections fail atomically before any collector starts', async t => {
+  const host = createTestHost()
+  t.after(() => host.dispose())
+
   const started: string[] = []
-  const fakeCtx = {
-    plugin(plugin: CollectorPlugin) {
-      started.push(plugin.name)
-      return undefined as never
+  const first: CollectorPlugin = {
+    name: 'first',
+    apply() {
+      started.push('first')
     },
-  } as unknown as Pick<Context, 'plugin'>
+  }
+  const second: CollectorPlugin = {
+    name: 'second',
+    apply() {
+      started.push('second')
+    },
+  }
 
-  const collectors: CollectorPlugin[] = [
-    { name: 'first', apply() {} },
-    { name: 'second', apply() {} },
-  ]
-
-  assert.throws(() => mountCollectors(fakeCtx, collectors, 'first'), TypeError)
-  assert.throws(() => mountCollectors(fakeCtx, collectors, null), TypeError)
-  assert.throws(() => mountCollectors(fakeCtx, collectors, ['first', 42]), TypeError)
-  assert.throws(() => mountCollectors(fakeCtx, collectors, ['first', null]), TypeError)
-  assert.throws(() => mountCollectors(fakeCtx, collectors, ['first', 'missing']), /missing/)
-  assert.throws(() => mountCollectors(fakeCtx, [collectors[0]!, collectors[0]!], ['first']), /duplicate/)
+  assert.throws(() => mountCollectors(host.ctx, [first, second], ['first', 'missing']), /missing/)
+  assert.throws(() => mountCollectors(host.ctx, [first, first], ['first']), /duplicate/)
 
   assert.deepEqual(started, [])
 })

@@ -11,17 +11,21 @@
       "default": "./dist/index.js"
     }
   },
-  "files": [
-    "dist",
-    "cordis.patch.yml"
-  ],
+  "files": ["dist", "cordis.patch.yml"],
+  "engines": {
+    "dsh": ">=0.4.0-rc.1 <=0.4.0",
+    "node": ">=24.0.0"
+  },
   "dsh": {
-    "bundle": {
-      "patch": "./cordis.patch.yml"
-    }
+    "bundle": { "patch": "./cordis.patch.yml" }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.3.0",
+    "@deepseek-ai/schemastery": "^3.21.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "typecheck": "npm run build && tsc -p tsconfig.test.json --noEmit",
     "test": "npm run build && node --test",
     "test:coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include='dist/**'",

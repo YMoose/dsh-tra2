@@ -16,7 +16,7 @@ export function createTestHost(): TestHost {
   const fibers = new Set<Fiber>()
 
   async function mount(plugin: Plugin, config?: unknown): Promise<Fiber> {
-    const fiber = ctx.plugin(plugin as Plugin<unknown>, config)
+    const fiber = ctx.registry.plugin(plugin, config)
     fibers.add(fiber)
     return await fiber
   }
