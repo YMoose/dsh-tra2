@@ -10,7 +10,8 @@
     "bundle": { "patch": "./cordis.patch.yml" }
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include='src/**'"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.3.0"
