@@ -1,10 +1,27 @@
 # Tra²
 
-`dsh-tra2` 是一个面向 DeepSeek Harness（DSH）的模型行为记录插件，目前处于设计阶段。
+`dsh-tra2` 是一个面向 DeepSeek Harness（DSH）的模型行为记录插件，当前版本提供插件入口和采集模块的加载机制，尚未实现具体采集和数据保存。
 
 模型何时自己动手，何时把任务交给子智能体？这样的选择效果如何？
 
 Tra² 复用 DSH 的会话日志，在任务执行时按需补充日志中难以还原的事实和关联。这些记录可用于事后评价模型表现、积累评测样本。
+
+## 本地开发
+
+插件使用原生 ES 模块，无需构建。使用 Node.js 24 在项目根目录安装测试依赖并运行测试。
+
+```sh
+npm ci
+npm test
+```
+
+安装 DSH 后，可用以下命令检查本地插件的入口路径。该命令只输出组合后的配置。
+
+```sh
+dsh headless --patch ./cordis.patch.yml --dump-config
+```
+
+[插件入口](src/index.js) 中的 `collectors` 列表登记内置采集模块。每个模块是一个具备唯一 `name` 和 `apply(ctx)` 的 Cordis 子插件。通过 [插件配置](cordis.patch.yml) 中的 `config.modules` 选择要启用的模块，默认列表为空。插件卸载时，Cordis 会清理子插件注册的钩子和资源。
 
 ## 名字的由来
 
