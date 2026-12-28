@@ -19,7 +19,10 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "npm run build && tsc -p tsconfig.test.json --noEmit",
     "test": "npm run build && node --test",
-    "test:coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include='dist/**'"
+    "test:coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include='dist/**'",
+    "seam:update": "npx --yes github:YMoose/dsh-seam#v0.2.1 scan --root . --write",
+    "seam:check": "npx --yes github:YMoose/dsh-seam#v0.2.1 scan --root . --check",
+    "seam:verify": "npx --yes github:YMoose/dsh-seam#v0.2.1 verify --repo ."
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.3.0",

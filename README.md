@@ -14,7 +14,11 @@ Tra² 复用 DSH 的会话日志，在任务执行时按需补充日志中难以
 npm ci
 npm run typecheck
 npm test
+npm run seam:check
+npm run seam:verify
 ```
+
+修改与 DSH 的接口依赖后，运行 `npm run seam:update` 同步更新 [coupling.json](coupling.json)。
 
 安装 DSH 后，可用以下命令检查本地插件的入口路径（需先执行 `npm run build`）。该命令只输出组合后的配置。
 

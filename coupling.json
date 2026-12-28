@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 2,
+  "generator": {
+    "dshSeam": "0.2.1",
+    "typescript": "6.0.3"
+  },
+  "generatedAt": "2026-12-28T13:41:18.696Z",
+  "package": "dsh-tra2",
+  "upstream": {
+    "packages": [
+      "@deepseek-ai/cordis"
+    ]
+  },
+  "imports": [
+    "@deepseek-ai/cordis"
+  ],
+  "declarationFiles": [],
+  "augmentations": [],
+  "anchoredAugmentations": [],
+  "injectedServices": [],
+  "contextProperties": {
+    "declared": [],
+    "undeclared": []
+  },
+  "hooks": [],
+  "fieldPaths": {}
+}
