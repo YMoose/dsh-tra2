@@ -118,7 +118,7 @@ test('each selected collector observes identical events regardless of siblings o
   assert.deepEqual(betaFirst.beta, ['e1', 'e2'])
 })
 
-test('updating enabled modules detaches disabled collectors and releases their state', async t => {
+test('updating enabled modules detaches only disabled collectors and keeps the others running', async t => {
   const host = createTestHost()
   t.after(() => host.dispose())
 
@@ -162,11 +162,22 @@ test('updating enabled modules detaches disabled collectors and releases their s
   assert.equal(activeCount.first, 0)
   assert.equal(activeCount.second, 1)
   assert.deepEqual(cleanedBuffers.first, [['a']])
+  // activeCount stays 1 across a stop-and-start, so only the cleanup log shows a restart.
+  assert.deepEqual(
+    cleanedBuffers.second,
+    [],
+    'disabling "first" must not stop "second", which stayed enabled',
+  )
 
   host.ctx.emit('test/sample', 'b')
   assert.deepEqual(
     seen.map(([name, value]) => [name, value]),
     [['second', 'b']],
+  )
+  assert.deepEqual(
+    seen[0]?.[2],
+    ['a', 'b'],
+    '"second" must keep the state it collected before "first" was disabled',
   )
 
   seen.length = 0
@@ -176,7 +187,7 @@ test('updating enabled modules detaches disabled collectors and releases their s
 
   host.ctx.emit('test/sample', 'c')
   assert.deepEqual(
-    seen.map(([name, value]) => [name, value]),
+    seen.map(([name, value]): [string, unknown] => [name, value]).sort(([a], [b]) => a.localeCompare(b)),
     [
       ['first', 'c'],
       ['second', 'c'],
@@ -186,12 +197,51 @@ test('updating enabled modules detaches disabled collectors and releases their s
   const firstOnC = seen.find(([name]) => name === 'first')
   assert.ok(firstOnC)
   assert.deepEqual(firstOnC[2], ['c'])
+  const secondOnC = seen.find(([name]) => name === 'second')
+  assert.ok(secondOnC)
+  assert.deepEqual(secondOnC[2], ['a', 'b', 'c'])
+  assert.deepEqual(
+    cleanedBuffers.second,
+    [],
+    're-enabling "first" must not stop "second", which stayed enabled',
+  )
 
   seen.length = 0
   await plugin.dispose()
   assert.deepEqual(activeCount, { first: 0, second: 0 })
   assert.deepEqual(cleanedBuffers.first, [['a'], ['c']])
+  assert.deepEqual(cleanedBuffers.second, [['a', 'b', 'c']])
 
   host.ctx.emit('test/sample', 'd')
   assert.deepEqual(seen, [])
+})
+
+test('invalid runtime module updates fail atomically without stopping running collectors', async t => {
+  const host = createTestHost()
+  t.after(() => host.dispose())
+
+  const seen: [string, unknown][] = []
+  let disposedFirst = false
+  const collectors: CollectorPlugin[] = [
+    {
+      name: 'first',
+      apply(ctx: Context) {
+        ctx.on('test/sample', value => {
+          seen.push(['first', value])
+        })
+        ctx.effect(() => () => {
+          disposedFirst = true
+        })
+      },
+    },
+    { name: 'second', apply() {} },
+  ]
+
+  const plugin = await mountCollectorHost(host, collectors, ['first'])
+
+  await assert.rejects(() => Promise.resolve(plugin.update({ modules: ['second', 'missing'] })), /missing/)
+  assert.equal(disposedFirst, false)
+
+  host.ctx.emit('test/sample', 1)
+  assert.deepEqual(seen, [['first', 1]])
 })

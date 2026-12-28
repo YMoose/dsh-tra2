@@ -11,9 +11,14 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist", "cordis.patch.yml"],
+  "files": [
+    "dist",
+    "cordis.patch.yml"
+  ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" }
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -26,7 +31,10 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/schemastery": "3.21.0",
+    "@types/js-yaml": "4.0.9",
     "@types/node": "24.19.4",
+    "js-yaml": "4.3.2",
     "typescript": "6.0.3"
   }
 }
