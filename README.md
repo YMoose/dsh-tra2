@@ -14,6 +14,7 @@ Tra² 复用 DSH 的会话日志，在任务执行时按需补充日志中难以
 npm ci
 npm run typecheck
 npm test
+npm run check:build
 npm run seam:check
 npm run seam:verify
 ```
