@@ -133,7 +133,7 @@ test('rejected updates leave running collectors and the last valid restart confi
   assert.deepEqual(second.runs, [])
 })
 
-test.todo('startup waits for an initializing collector before the first event', async t => {
+test('startup waits for an initializing collector before the first event', async t => {
   const host = createTestHost()
   t.after(() => host.dispose())
   const seen: unknown[] = []
@@ -148,6 +148,34 @@ test.todo('startup waits for an initializing collector before the first event', 
   await mountCollectorHost(host, [slow], ['slow'])
   host.ctx.emit('test/sample', 1)
   assert.deepEqual(seen, [1])
+})
+
+test('a missing dependency defers only its collector until the service is available', async t => {
+  const host = createTestHost()
+  t.after(() => host.dispose())
+  const seen: unknown[] = []
+  let ready!: () => void
+  const started = new Promise<void>(resolve => { ready = resolve })
+  const pending = {
+    name: 'pending',
+    inject: ['fixture'],
+    apply(ctx: Context) {
+      ctx.on('test/sample', value => { seen.push(value) })
+      ready()
+    },
+  }
+  const active = observe('active')
+  await mountCollectorHost(host, [pending, active.plugin], ['pending', 'active'])
+  host.ctx.emit('test/sample', 1)
+  assert.deepEqual(active.runs, [[1]])
+  assert.deepEqual(seen, [])
+
+  const remove = host.ctx.provide('fixture', {})
+  t.after(() => { remove() })
+  await started
+  host.ctx.emit('test/sample', 2)
+  assert.deepEqual(seen, [2])
+  assert.deepEqual(active.runs, [[1, 2]])
 })
 
 const broken = {
@@ -169,7 +197,7 @@ test('startup reports collector failures and keeps successful siblings running',
     message.type === 'error' && message.args.some(arg => String(arg).includes('collector failed'))))
 })
 
-test.todo('updates keep successful changes and attempt other collectors after a failure', async t => {
+test('updates keep successful changes and attempt other collectors after a failure', async t => {
   const host = createTestHost()
   t.after(() => host.dispose())
   const kept = observe('kept')

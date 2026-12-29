@@ -28,22 +28,33 @@ export function defineCollectors(collectors: readonly CollectorPlugin[]) {
   }, true)
   const Config: Schema<CollectorConfig> = Schema.object({ modules: modules.default([]) })
 
-  function apply(ctx: Context, config: CollectorConfig) {
+  // Cordis treats a regular function declaration as a constructor.
+  async function apply(ctx: Context, config: CollectorConfig) {
     const select = (names: string[]) => [...new Set(names)].map(resolve)
-    mountCollectors(ctx, select, config.modules)
+    await mountCollectors(ctx, select, config.modules)
   }
 
   return { Config, apply }
 }
 
-function mountCollectors(
+async function mountCollectors(
   ctx: Context,
   select: (names: string[]) => CollectorPlugin[],
   enabled: string[],
-): void {
+): Promise<void> {
   const mounted = new Map<string, Fiber>()
-  for (const plugin of select(enabled)) {
-    mounted.set(plugin.name, ctx.plugin(plugin))
+
+  async function start(plugin: CollectorPlugin) {
+    const fiber = ctx.plugin(plugin)
+    mounted.set(plugin.name, fiber)
+    try {
+      // Cordis waits for current initialization, leaving missing dependencies pending.
+      await fiber
+    } catch (error) {
+      if (mounted.get(plugin.name) === fiber) mounted.delete(plugin.name)
+      await fiber.dispose()
+      throw error
+    }
   }
 
   ctx.on('internal/update', async (config: CollectorConfig) => {
@@ -56,17 +67,15 @@ function mountCollectors(
       await fiber.dispose()
     }
 
-    for (const plugin of nextSelected) {
-      if (mounted.has(plugin.name)) continue
-      const fiber = ctx.plugin(plugin)
-      mounted.set(plugin.name, fiber)
-      try {
-        await fiber
-      } catch (error) {
-        mounted.delete(plugin.name)
-        await fiber.dispose()
-        throw error
-      }
+    const added = nextSelected.filter(plugin => !mounted.has(plugin.name))
+    const results = await Promise.allSettled(added.map(start))
+    const failures = results.filter(result => result.status === 'rejected')
+    if (failures.length === 1) throw failures[0].reason
+    if (failures.length > 1) {
+      throw new AggregateError(failures.map(failure => failure.reason), 'Failed to start collectors')
     }
   })
+
+  // Cordis logs startup failures. A failed collector must not unload its siblings.
+  await Promise.allSettled(select(enabled).map(start))
 }
