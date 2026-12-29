@@ -4,52 +4,143 @@
     "dshSeam": "0.2.1",
     "typescript": "6.0.3"
   },
-  "generatedAt": "2026-12-29T12:04:24.908Z",
+  "generatedAt": "2026-12-29T23:42:17.421Z",
   "package": "dsh-tra2",
   "upstream": {
     "packages": [
       "@deepseek-ai/cordis",
-      "@deepseek-ai/schemastery"
+      "@deepseek-ai/dsh-app-boot",
+      "@deepseek-ai/dsh-storage-domain",
+      "@deepseek-ai/dsh-tools"
     ]
   },
   "imports": [
     "@deepseek-ai/cordis",
-    "@deepseek-ai/schemastery"
+    "@deepseek-ai/dsh-app-boot",
+    "@deepseek-ai/dsh-storage-domain",
+    "@deepseek-ai/dsh-tools"
   ],
   "declarationFiles": [],
   "augmentations": [],
   "anchoredAugmentations": [],
-  "injectedServices": [],
+  "injectedServices": [
+    "storageDomain"
+  ],
   "contextProperties": {
     "declared": [
-      "plugin"
+      "effect",
+      "logger",
+      "storageDomain"
     ],
     "undeclared": []
   },
   "hooks": [
     {
-      "event": "internal/update",
+      "event": "tools/result",
       "declared": true,
       "files": [
-        "src/collectors.ts"
+        "src/collectors/send-message.ts"
       ]
     }
   ],
   "fieldPaths": {
-    "event:internal/update:0": {
+    "event:tools/result:0": {
       "anchor": {
         "kind": "event",
-        "event": "internal/update",
+        "event": "tools/result",
         "param": 0
       },
       "paths": [
         {
           "steps": [
-            "modules"
+            "agent",
+            "id"
           ],
           "nonNull": false,
           "files": [
-            "src/collectors.ts"
+            "src/collectors/send-message.ts"
+          ]
+        },
+        {
+          "steps": [
+            "callId"
+          ],
+          "nonNull": true,
+          "files": [
+            "src/collectors/send-message.ts"
+          ]
+        },
+        {
+          "steps": [
+            "name"
+          ],
+          "nonNull": false,
+          "files": [
+            "src/collectors/send-message.ts"
+          ]
+        },
+        {
+          "steps": [
+            "rootCallId"
+          ],
+          "nonNull": true,
+          "files": [
+            "src/collectors/send-message.ts"
+          ]
+        }
+      ]
+    },
+    "event:tools/result:1": {
+      "anchor": {
+        "kind": "event",
+        "event": "tools/result",
+        "param": 1
+      },
+      "paths": [
+        {
+          "steps": [
+            "isError"
+          ],
+          "nonNull": false,
+          "files": [
+            "src/collectors/send-message.ts"
+          ]
+        },
+        {
+          "steps": [
+            {
+              "narrow": {
+                "discriminant": {
+                  "prop": "isError",
+                  "values": [
+                    false
+                  ]
+                }
+              }
+            },
+            "value"
+          ],
+          "nonNull": false,
+          "files": [
+            "src/collectors/send-message.ts"
+          ]
+        },
+        {
+          "steps": [
+            {
+              "narrow": {
+                "discriminant": {
+                  "prop": "isError",
+                  "values": [
+                    false
+                  ]
+                }
+              }
+            }
+          ],
+          "nonNull": false,
+          "files": [
+            "src/collectors/send-message.ts"
           ]
         }
       ]
@@ -63,39 +154,97 @@
       "paths": [
         {
           "steps": [
-            "plugin",
+            "effect",
             {
               "call": true
-            },
-            "dispose",
-            {
-              "call": true
-            },
-            {
-              "await": true
             }
           ],
           "nonNull": false,
           "files": [
-            "src/collectors.ts"
+            "src/collectors/send-message.ts"
           ]
         },
         {
           "steps": [
-            "plugin",
+            "logger",
+            "error",
             {
               "call": true
-            },
-            "dispose"
+            }
+          ],
+          "nonNull": false,
+          "files": [
+            "src/shared/storage.ts"
+          ]
+        },
+        {
+          "steps": [
+            "logger",
+            "warn",
+            {
+              "call": true
+            }
+          ],
+          "nonNull": false,
+          "files": [
+            "src/collectors/send-message.ts",
+            "src/shared/storage.ts"
+          ]
+        },
+        {
+          "steps": [
+            "logger"
           ],
           "nonNull": true,
           "files": [
-            "src/collectors.ts"
+            "src/collectors/send-message.ts",
+            "src/shared/storage.ts"
           ]
         },
         {
           "steps": [
-            "plugin",
+            "storageDomain",
+            "open",
+            {
+              "call": true
+            },
+            {
+              "await": true
+            },
+            "close",
+            {
+              "call": true
+            }
+          ],
+          "nonNull": false,
+          "files": [
+            "src/collectors/send-message.ts"
+          ]
+        },
+        {
+          "steps": [
+            "storageDomain",
+            "open",
+            {
+              "call": true
+            },
+            {
+              "await": true
+            },
+            "table",
+            {
+              "call": true
+            }
+          ],
+          "nonNull": false,
+          "files": [
+            "src/collectors/send-message.ts"
+          ]
+        },
+        {
+          "steps": [
+            "storageDomain",
+            "open",
             {
               "call": true
             },
@@ -105,33 +254,30 @@
           ],
           "nonNull": false,
           "files": [
-            "src/collectors.ts"
+            "src/collectors/send-message.ts"
           ]
         },
         {
           "steps": [
-            "plugin",
-            {
-              "call": true
-            }
+            "storageDomain"
           ],
-          "nonNull": false,
+          "nonNull": true,
           "files": [
-            "src/collectors.ts"
+            "src/collectors/send-message.ts"
           ]
         }
       ]
     },
-    "type:@deepseek-ai/cordis:Fiber": {
+    "type:@deepseek-ai/dsh-storage-domain:KvTable": {
       "anchor": {
         "kind": "type",
-        "module": "@deepseek-ai/cordis",
-        "name": "Fiber"
+        "module": "@deepseek-ai/dsh-storage-domain",
+        "name": "KvTable"
       },
       "paths": [
         {
           "steps": [
-            "dispose",
+            "put",
             {
               "call": true
             },
@@ -141,49 +287,7 @@
           ],
           "nonNull": false,
           "files": [
-            "src/collectors.ts"
-          ]
-        },
-        {
-          "steps": [
-            "dispose"
-          ],
-          "nonNull": true,
-          "files": [
-            "src/collectors.ts"
-          ]
-        }
-      ]
-    },
-    "type:@deepseek-ai/schemastery:default": {
-      "anchor": {
-        "kind": "type",
-        "module": "@deepseek-ai/schemastery",
-        "name": "default"
-      },
-      "paths": [
-        {
-          "steps": [
-            "default",
-            {
-              "call": true
-            }
-          ],
-          "nonNull": false,
-          "files": [
-            "src/collectors.ts"
-          ]
-        },
-        {
-          "steps": [
-            "required",
-            {
-              "call": true
-            }
-          ],
-          "nonNull": false,
-          "files": [
-            "src/collectors.ts"
+            "src/shared/storage.ts"
           ]
         }
       ]

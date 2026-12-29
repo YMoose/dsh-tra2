@@ -1,5 +1,4 @@
 - insert:
-    - id: tra2
-      name: ./dist/index.js
-      config:
-        modules: []
+    - id: tra2-send-message
+      name: ./dist/collectors/send-message.js
+      disabled: true
