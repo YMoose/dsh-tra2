@@ -1,43 +1,53 @@
 import type { Context, Fiber, Plugin } from '@deepseek-ai/cordis'
+import Schema from '@deepseek-ai/schemastery'
 
 export type CollectorPlugin = Plugin & { readonly name: string }
 
-function resolveSelection(
-  byName: ReadonlyMap<string, CollectorPlugin>,
-  enabled: readonly string[],
-): CollectorPlugin[] {
-  return [...new Set(enabled)].map(id => {
-    const plugin = byName.get(id)
-    if (!plugin) throw new Error(`dsh-tra2: unknown module "${id}"`)
-    return plugin
-  })
+export interface CollectorConfig {
+  modules: string[]
 }
 
-/**
- * Each collector runs in its own Cordis fiber. Disposing the parent releases
- * the child fibers and their hooks through Cordis's normal lifecycle.
- * Runtime config updates reconcile only added or removed collectors so
- * unchanged collectors keep running and retain their state.
- */
-export function mountCollectors(
-  ctx: Context,
-  collectors: readonly CollectorPlugin[],
-  enabled: readonly string[],
-): void {
+export function defineCollectors(collectors: readonly CollectorPlugin[]) {
   const byName = new Map(collectors.map(plugin => [plugin.name, plugin]))
   if (byName.size !== collectors.length) {
     throw new Error('dsh-tra2: duplicate collector name')
   }
 
-  // Resolve the entire selection before attaching any hooks.
-  const initial = resolveSelection(byName, enabled)
+  function resolve(name: string, index: number) {
+    const plugin = byName.get(name)
+    if (!plugin) {
+      throw new Schema.ValidationError(`unknown module "${name}"`, { path: ['modules', index] })
+    }
+    return plugin
+  }
+
+  // Cordis commits the raw config before internal/update, so validate names here.
+  const modules = Schema.transform(Schema.array(Schema.string().required()), names => {
+    names.forEach(resolve)
+    return names
+  }, true)
+  const Config: Schema<CollectorConfig> = Schema.object({ modules: modules.default([]) })
+
+  function apply(ctx: Context, config: CollectorConfig) {
+    const select = (names: string[]) => [...new Set(names)].map(resolve)
+    mountCollectors(ctx, select, config.modules)
+  }
+
+  return { Config, apply }
+}
+
+function mountCollectors(
+  ctx: Context,
+  select: (names: string[]) => CollectorPlugin[],
+  enabled: string[],
+): void {
   const mounted = new Map<string, Fiber>()
-  for (const plugin of initial) {
+  for (const plugin of select(enabled)) {
     mounted.set(plugin.name, ctx.plugin(plugin))
   }
 
-  ctx.on('internal/update', async (resolvedConfig: { modules?: readonly string[] } | null | undefined) => {
-    const nextSelected = resolveSelection(byName, resolvedConfig?.modules ?? [])
+  ctx.on('internal/update', async (config: CollectorConfig) => {
+    const nextSelected = select(config.modules)
     const nextNames = new Set(nextSelected.map(plugin => plugin.name))
 
     const toStop = [...mounted.entries()].filter(([name]) => !nextNames.has(name)).reverse()
@@ -46,8 +56,8 @@ export function mountCollectors(
       await fiber.dispose()
     }
 
-    const toStart = nextSelected.filter(plugin => !mounted.has(plugin.name))
-    for (const plugin of toStart) {
+    for (const plugin of nextSelected) {
+      if (mounted.has(plugin.name)) continue
       const fiber = ctx.plugin(plugin)
       mounted.set(plugin.name, fiber)
       try {

@@ -8,15 +8,9 @@ import { createTestHost } from './helpers/host.ts'
 // SUT: src/index.ts (bundle entry, compiled to dist/index.js)
 
 test('exports a Schemastery Config schema with default empty modules', () => {
-  const configSchema: unknown = Reflect.get(tra2, 'Config')
-  assert.ok(
-    configSchema instanceof Schema,
-    'dsh-tra2 must export a Schemastery Config schema',
-  )
-  assert.equal(configSchema.type, 'object')
-  assert.ok(configSchema.dict?.modules, 'Config schema must declare a modules property')
-  assert.deepEqual(configSchema(undefined), { modules: [] })
-  assert.deepEqual(configSchema(null), { modules: [] })
+  assert.ok(tra2.Config instanceof Schema)
+  assert.deepEqual(tra2.Config(undefined), { modules: [] })
+  assert.deepEqual(tra2.Config(null), { modules: [] })
 })
 
 test('loads and disposes without configuration or external host services', async t => {
@@ -30,7 +24,7 @@ test('loads and disposes without configuration or external host services', async
   }
 })
 
-test('rejects invalid or unknown module configuration at startup', async t => {
+test('rejects unknown module names at startup', async t => {
   const host = createTestHost()
   t.after(() => host.dispose())
 
@@ -44,7 +38,7 @@ test('reports malformed module configuration through Cordis config validation wi
   const host = createTestHost()
   t.after(() => host.dispose())
 
-  for (const config of [{ modules: 'not-an-array' }, { modules: [123] }]) {
+  for (const config of [{ modules: 'not-an-array' }, { modules: [123] }, { modules: [null] }]) {
     await assert.rejects(
       () => host.mount(tra2, config),
       (error: unknown) => {
