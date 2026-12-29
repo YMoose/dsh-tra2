@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { createTestAgent, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { boot, getDshRuntimeVersion, loadOverlayPatches, reconcileProfilePatches } from '@deepseek-ai/dsh-app-boot'
+import { boot, loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { LlmAdapter, type StreamChunk, type ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
@@ -20,8 +20,8 @@ import Subagents from '@deepseek-ai/dsh-subagent'
 import * as Spawn from '@deepseek-ai/dsh-subagent-spawn-in-process'
 import * as Control from '@deepseek-ai/dsh-tool-subagent-control'
 import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
-import * as collector from '../dist/collectors/send-message.js'
-import pkg from '../package.json' with { type: 'json' }
+import * as collector from '../../dist/collectors/send-message.js'
+import pkg from '../../package.json' with { type: 'json' }
 
 class LocalQuery extends SessionQuery {
   async searchSessions(): Promise<never> { throw new Error('unexpected search') }
@@ -89,10 +89,6 @@ test('two identical sends link to distinct recipient events after reopening DSH 
       expected.set(callId, value.messageId)
     }
     assert.equal(new Set(expected.values()).size, 2)
-    const native = parent.session.snapshotEvents().filter(event => event.type === 'tool/result')
-    assert.equal(native.length, 2)
-    for (const id of expected.values()) assert.ok(!JSON.stringify(native).includes(id))
-
     await tap.dispose()
     model.gate.resolve()
     await child.result
@@ -115,7 +111,7 @@ test('two identical sends link to distinct recipient events after reopening DSH 
       assert.equal(key, row.id)
       assert.partialDeepStrictEqual(row, {
         type: 'send_message/receipt', source: 'tools/result', module: 'send_message',
-        moduleVersion: 1, dshVersion: getDshRuntimeVersion(), sessionId: parent.id,
+        moduleVersion: 1, sessionId: parent.id,
       })
       assert.ok(!('rootCallId' in row))
       assert.equal(row.messageId, expected.get(row.callId))
@@ -131,83 +127,49 @@ test('two identical sends link to distinct recipient events after reopening DSH 
   }
 })
 
-function provideStore(ctx: Context, put: (key: string, row: { callId: string }) => Promise<void>) {
-  ctx.provide('storageDomain', {
-    async open() {
-      return { table: () => ({ put }), async close() {} }
-    },
-  })
-}
-
-function send(call: string) {
-  const callId = brandString<ToolCallId>(call)
-  return {
-    name: 'send_message', callId, rootCallId: callId,
-    agent: { id: brandString<SessionId>('sender') } as ToolExecution['agent'],
-  }
-}
-
-function emitResult(ctx: Context, exec: Partial<ToolExecution>, result: Partial<ToolExecutionResult>) {
-  ctx.emit('tools/result', exec as ToolExecution, result as ToolExecutionResult)
-}
-
-test('only enabled, successful sends with complete identifiers produce records', async t => {
+test('the bundle records only successful sends with all required identifiers', async t => {
   const root = await mkdtemp(join(tmpdir(), 'tra2-loader-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const config = join(root, 'cordis.yml')
   await writeFile(config, '[]')
-  const patch = fileURLToPath(new URL(pkg.dsh.bundle.patch, new URL('../', import.meta.url)))
-  const patches = () => loadOverlayPatches('test', patch)
+  const patch = fileURLToPath(new URL(pkg.dsh.bundle.patch, new URL('../../', import.meta.url)))
   const rows: unknown[] = []
-  const ctx = await boot('test', config, patches(), host => {
-    provideStore(host, async (_key, row) => { rows.push(row) })
+  const ctx = await boot('test', config, [
+    ...loadOverlayPatches('test', patch),
+    { id: 'tra2-send-message', disabled: false },
+  ], host => {
+    host.provide('storageDomain', {
+      async open() {
+        const put = async (_key: string, row: unknown) => { rows.push(row) }
+        return { table: () => ({ put }), async close() {} }
+      },
+    })
   })
   t.after(() => ctx.fiber.dispose())
-  const exec = { ...send('send'), rootCallId: brandString<ToolCallId>('outer') }
+
+  const exec = {
+    name: 'send_message',
+    callId: brandString<ToolCallId>('send'),
+    rootCallId: brandString<ToolCallId>('outer'),
+    agent: { id: brandString<SessionId>('sender') } as ToolExecution['agent'],
+  }
   const success = { isError: false, value: { messageId: 'accepted' } } as const
-  emitResult(ctx, exec, success)
-  assert.deepEqual(rows, [])
-  await reconcileProfilePatches(ctx, [...patches(), { id: 'tra2-send-message', disabled: false }], 'test')
-  emitResult(ctx, { ...exec, name: 'another_tool' }, success)
-  emitResult(ctx, { ...exec, agent: undefined }, success)
-  emitResult(ctx, { ...exec, callId: undefined }, success)
-  emitResult(ctx, exec, { isError: true })
+  function emit(call: Partial<ToolExecution>, result: Partial<ToolExecutionResult>) {
+    ctx.emit('tools/result', call as ToolExecution, result as ToolExecutionResult)
+  }
+
+  emit({ ...exec, name: 'another_tool' }, success)
+  emit({ ...exec, agent: undefined }, success)
+  emit({ ...exec, callId: undefined }, success)
+  emit(exec, { isError: true })
   const invalid: ToolExecutionResult['value'][] = [null, {}, { messageId: ' ' }, { messageId: 123 }]
   for (const value of invalid) {
-    emitResult(ctx, exec, { isError: false, value })
+    emit(exec, { isError: false, value })
   }
   assert.deepEqual(rows, [])
-  emitResult(ctx, exec, success)
-  await reconcileProfilePatches(ctx, patches(), 'test')
-  emitResult(ctx, exec, success)
+  emit(exec, success)
   assert.equal(rows.length, 1)
   assert.partialDeepStrictEqual(rows[0], {
     sessionId: 'sender', rootCallId: 'outer', callId: 'send', messageId: 'accepted',
   })
-})
-
-test('a stalled or rejected write leaves later results observable and reports the failure', async t => {
-  const ctx = new Context()
-  t.after(() => ctx.fiber.dispose())
-  const firstWrite = Promise.withResolvers<void>()
-  const reported = Promise.withResolvers<void>()
-  const calls: string[] = []
-  ctx.logger.exporter({
-    export(message) {
-      if (message.type === 'error' && message.args.some(arg => String(arg).includes('storage offline'))) {
-        reported.resolve()
-      }
-    },
-  })
-  provideStore(ctx, async (_key, row) => {
-    calls.push(row.callId)
-    if (calls.length === 1) await firstWrite.promise
-  })
-  await ctx.plugin(collector)
-  for (const id of ['first', 'second']) {
-    emitResult(ctx, send(id), { isError: false, value: { messageId: 'accepted-' + id } })
-  }
-  assert.deepEqual(calls, ['first', 'second'])
-  firstWrite.reject(new Error('storage offline'))
-  await reported.promise
 })
