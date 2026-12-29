@@ -50,7 +50,6 @@
     "@deepseek-ai/dsh-tool-subagent-control": "0.4.0-rc.1",
     "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
     "@types/node": "24.19.4",
-    "@types/semver": "7.8.0",
     "semver": "7.8.6",
     "typescript": "6.0.3"
   },

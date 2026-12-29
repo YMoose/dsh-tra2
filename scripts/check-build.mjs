@@ -4,7 +4,21 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
+import { satisfies } from 'semver'
 import pkg from '../package.json' with { type: 'json' }
+
+// seam:verify checks the installed host. Guard both edges of the advertised range too.
+const supportsDsh = version => satisfies(version, pkg.engines.dsh, { includePrerelease: true })
+for (const version of ['0.4.0-rc.1', '0.4.0']) {
+  assert.ok(supportsDsh(version), `Expected DSH ${version} to be supported`)
+}
+for (const version of ['0.3.0-rc.5', '0.4.0-rc.0', '0.4.1-alpha.1', '0.4.1']) {
+  assert.ok(!supportsDsh(version), `Unexpected support for DSH ${version}`)
+}
+assert.ok(satisfies(process.version, pkg.engines.node), 'Unsupported Node.js version')
+for (const name of ['@deepseek-ai/cordis', '@deepseek-ai/dsh-app-boot', '@deepseek-ai/dsh-storage-domain']) {
+  assert.ok(satisfies(pkg.devDependencies[name], pkg.peerDependencies[name]), `Invalid peer range for ${name}`)
+}
 
 // Exercise prepare with a stale output, even in a fresh CI checkout.
 mkdirSync('dist', { recursive: true })
