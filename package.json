@@ -27,7 +27,8 @@
     "prepare": "npm run build",
     "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "typecheck": "npm run build && tsc -p tsconfig.test.json --noEmit",
-    "test": "npm run build && node --test",
+    "test": "npm run build && node --test --test-timeout=5000",
+    "check:build": "node scripts/check-build.mjs",
     "test:coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include='dist/**'",
     "seam:update": "npx --yes github:YMoose/dsh-seam#v0.2.1 scan --root . --write",
     "seam:check": "npx --yes github:YMoose/dsh-seam#v0.2.1 scan --root . --check",
@@ -38,7 +39,9 @@
     "@deepseek-ai/schemastery": "3.21.0",
     "@types/js-yaml": "4.0.9",
     "@types/node": "24.19.4",
+    "@types/semver": "7.8.0",
     "js-yaml": "4.3.2",
+    "semver": "7.8.6",
     "typescript": "6.0.3"
   }
 }
